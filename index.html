@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý lương nhân viên</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      color: #1f2933;
+    }
+
+    main { max-width: 960px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 26px; }
+
+    form, .khung-bang {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    label { display: grid; gap: 4px; font-size: 14px; }
+
+    input {
+      padding: 8px;
+      border: 1px solid #c3cbd5;
+      border-radius: 4px;
+      font-size: 16px;
+    }
+
+    .nhom-nut { display: flex; gap: 8px; align-items: end; }
+
+    button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 4px;
+      background: #1d6fdc;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button.phu { background: #6b7785; }
+    button.xoa { background: #c93c3c; }
+    button:disabled { opacity: 0.5; cursor: default; }
+
+    #thongBao { min-height: 20px; color: #b42318; }
+
+    .khung-bang { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e3e8ee; text-align: left; }
+    .tien { text-align: right; white-space: nowrap; }
+    .thao-tac { white-space: nowrap; }
+    .thao-tac button { margin-right: 6px; }
+    tfoot td { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Quản lý lương nhân viên</h1>
+
+    <form id="bieuMau">
+      <label>Họ và tên
+        <input name="hoTen" required>
+      </label>
+      <label>Chức vụ
+        <input name="chucVu" required>
+      </label>
+      <label>Lương cơ bản (đồng)
+        <input name="luongCoBan" type="number" min="0" required>
+      </label>
+      <label>Phụ cấp (đồng)
+        <input name="phuCap" type="number" min="0" value="0" required>
+      </label>
+      <label>Khấu trừ (đồng)
+        <input name="khauTru" type="number" min="0" value="0" required>
+      </label>
+      <div class="nhom-nut">
+        <button type="submit" id="nutLuu">Thêm nhân viên</button>
+        <button type="button" id="nutHuy" class="phu" hidden>Hủy sửa</button>
+      </div>
+    </form>
+
+    <p id="thongBao" role="alert"></p>
+
+    <div class="khung-bang">
+      <table>
+        <thead>
+          <tr>
+            <th>Họ và tên</th>
+            <th>Chức vụ</th>
+            <th class="tien">Lương cơ bản</th>
+            <th class="tien">Phụ cấp</th>
+            <th class="tien">Khấu trừ</th>
+            <th class="tien">Thực lĩnh</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="danhSach"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5">Tổng quỹ lương</td>
+            <td class="tien" id="tongLuong"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const KHOA_LUU = "quanLyLuong.nhanVien";
+
+    const bieuMau = document.getElementById("bieuMau");
+    const nutLuu = document.getElementById("nutLuu");
+    const nutHuy = document.getElementById("nutHuy");
+    const thongBao = document.getElementById("thongBao");
+    const danhSach = document.getElementById("danhSach");
+    const tongLuong = document.getElementById("tongLuong");
+
+    let nhanVien = [];
+    let viTriDangSua = -1;
+
+    function docDuLieu() {
+      try {
+        nhanVien = JSON.parse(localStorage.getItem(KHOA_LUU)) || [];
+      } catch (loi) {
+        // Khóa nút lưu để không ghi đè lên dữ liệu cũ đang bị lỗi
+        nutLuu.disabled = true;
+        thongBao.textContent = "Không đọc được dữ liệu đã lưu. Hãy kiểm tra cài đặt trình duyệt.";
+      }
+    }
+
+    function luuDuLieu(danhSachMoi) {
+      try {
+        localStorage.setItem(KHOA_LUU, JSON.stringify(danhSachMoi));
+      } catch (loi) {
+        thongBao.textContent = "Trình duyệt không cho lưu dữ liệu. Thay đổi chưa được ghi lại.";
+        return false;
+      }
+      nhanVien = danhSachMoi;
+      return true;
+    }
+
+    function tinhThucLinh(nguoi) {
+      return nguoi.luongCoBan + nguoi.phuCap - nguoi.khauTru;
+    }
+
+    function dinhDangTien(soTien) {
+      return soTien.toLocaleString("vi-VN") + " đ";
+    }
+
+    function taoO(noiDung, lop = "") {
+      const o = document.createElement("td");
+      // Dùng textContent để tên nhập vào không bị hiểu thành mã HTML
+      o.textContent = noiDung;
+      o.className = lop;
+      return o;
+    }
+
+    function taoNut(chu, lop, khiBam) {
+      const nut = document.createElement("button");
+      nut.type = "button";
+      nut.textContent = chu;
+      nut.className = lop;
+      nut.addEventListener("click", khiBam);
+      return nut;
+    }
+
+    function taoDong(nguoi, viTri) {
+      const oThaoTac = taoO("", "thao-tac");
+      oThaoTac.append(
+        taoNut("Sửa", "phu", () => batDauSua(viTri)),
+        taoNut("Xóa", "xoa", () => xoaNhanVien(viTri))
+      );
+
+      const dong = document.createElement("tr");
+      dong.append(
+        taoO(nguoi.hoTen),
+        taoO(nguoi.chucVu),
+        taoO(dinhDangTien(nguoi.luongCoBan), "tien"),
+        taoO(dinhDangTien(nguoi.phuCap), "tien"),
+        taoO(dinhDangTien(nguoi.khauTru), "tien"),
+        taoO(dinhDangTien(tinhThucLinh(nguoi)), "tien"),
+        oThaoTac
+      );
+      return dong;
+    }
+
+    function hienThi() {
+      danhSach.replaceChildren(...nhanVien.map(taoDong));
+
+      if (nhanVien.length === 0) {
+        const o = taoO("Chưa có nhân viên nào.");
+        o.colSpan = 7;
+        danhSach.insertRow().append(o);
+      }
+
+      const tong = nhanVien.reduce((cong, nguoi) => cong + tinhThucLinh(nguoi), 0);
+      tongLuong.textContent = dinhDangTien(tong);
+    }
+
+    function docBieuMau() {
+      const o = bieuMau.elements;
+      return {
+        hoTen: o.hoTen.value.trim(),
+        chucVu: o.chucVu.value.trim(),
+        luongCoBan: Number(o.luongCoBan.value),
+        phuCap: Number(o.phuCap.value),
+        khauTru: Number(o.khauTru.value)
+      };
+    }
+
+    function timLoi(nguoi) {
+      if (!nguoi.hoTen || !nguoi.chucVu) {
+        return "Họ tên và chức vụ không được để trống.";
+      }
+      if (tinhThucLinh(nguoi) < 0) {
+        return "Khấu trừ không được lớn hơn lương cơ bản cộng phụ cấp.";
+      }
+      return "";
+    }
+
+    function datLaiBieuMau() {
+      bieuMau.reset();
+      viTriDangSua = -1;
+      nutLuu.textContent = "Thêm nhân viên";
+      nutHuy.hidden = true;
+      thongBao.textContent = "";
+    }
+
+    function batDauSua(viTri) {
+      datLaiBieuMau();
+      viTriDangSua = viTri;
+      for (const [ten, giaTri] of Object.entries(nhanVien[viTri])) {
+        bieuMau.elements[ten].value = giaTri;
+      }
+      nutLuu.textContent = "Lưu thay đổi";
+      nutHuy.hidden = false;
+      bieuMau.elements.hoTen.focus();
+    }
+
+    function xoaNhanVien(viTri) {
+      if (!confirm("Xóa nhân viên " + nhanVien[viTri].hoTen + "?")) {
+        return;
+      }
+      if (luuDuLieu(nhanVien.filter((_, i) => i !== viTri))) {
+        // Xóa làm thứ tự thay đổi nên phải bỏ chế độ sửa
+        datLaiBieuMau();
+        hienThi();
+      }
+    }
+
+    function luuNhanVien(suKien) {
+      suKien.preventDefault();
+
+      const nguoi = docBieuMau();
+      const loi = timLoi(nguoi);
+      if (loi) {
+        thongBao.textContent = loi;
+        return;
+      }
+
+      const danhSachMoi = [...nhanVien];
+      if (viTriDangSua === -1) {
+        danhSachMoi.push(nguoi);
+      } else {
+        danhSachMoi[viTriDangSua] = nguoi;
+      }
+
+      if (luuDuLieu(danhSachMoi)) {
+        datLaiBieuMau();
+        hienThi();
+      }
+    }
+
+    bieuMau.addEventListener("submit", luuNhanVien);
+    nutHuy.addEventListener("click", datLaiBieuMau);
+
+    docDuLieu();
+    hienThi();
+  </script>
+</body>
+</html>
