@@ -20,6 +20,8 @@
 
     fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     [hidden] { display: none !important; }
+    body:not(.quan-ly) #bieuMau,
+    body:not(.quan-ly) .thao-tac { display: none; }
 
     form, .khung-bang {
       background: #fff;
@@ -109,7 +111,7 @@
             <th class="tien">Phụ cấp</th>
             <th class="tien">Khấu trừ</th>
             <th class="tien">Thực lĩnh</th>
-            <th>Thao tác</th>
+            <th class="thao-tac">Thao tác</th>
           </tr>
         </thead>
         <tbody id="danhSach"></tbody>
@@ -117,26 +119,26 @@
           <tr>
             <td colspan="5">Tổng quỹ lương</td>
             <td class="tien" id="tongLuong"></td>
-            <td></td>
+            <td class="thao-tac"></td>
           </tr>
         </tfoot>
       </table>
     </div>
     </fieldset>
 
-    <form id="bieuMauKetNoi">
-      <label>Dành cho người quản lý: dán GitHub token để thêm, sửa, xóa
+    <form id="bieuMauKetNoi" hidden>
+      <label>Đăng nhập admin bằng GitHub token
         <input name="token" type="password" autocomplete="off" required>
       </label>
       <div class="nhom-nut">
-        <button type="submit" id="nutKetNoi">Kết nối</button>
+        <button type="submit" id="nutKetNoi">Đăng nhập</button>
       </div>
     </form>
 
     <p id="thanhQuanLy" class="thanh-ket-noi thanh-quan-ly" hidden>
-      Bạn đang ở chế độ quản lý.
+      Bạn đang đăng nhập với quyền admin.
       <button type="button" id="nutTaiLai" class="phu">Tải lại</button>
-      <button type="button" id="nutNgat" class="phu">Ngắt kết nối</button>
+      <button type="button" id="nutNgat" class="phu">Đăng xuất</button>
     </p>
   </main>
 
@@ -273,7 +275,8 @@
 
       if (await thucHien(taiDuLieu)) {
         bieuMauKetNoi.reset();
-        bieuMauKetNoi.hidden = true;
+        document.body.classList.add("quan-ly");
+        hienDangNhap();
         document.getElementById("thanhQuanLy").hidden = false;
         hienThi();
       } else {
@@ -281,11 +284,9 @@
       }
     }
 
-    function coQuyenSua() {
-      if (!token) {
-        thongBao.textContent = "Bạn đang ở chế độ xem. Dán token ở cuối trang để thêm, sửa, xóa.";
-      }
-      return Boolean(token);
+    // Ô đăng nhập chỉ hiện ở địa chỉ có đuôi #admin, còn quyền sửa vẫn do token quyết định
+    function hienDangNhap() {
+      bieuMauKetNoi.hidden = location.hash !== "#admin" || Boolean(token);
     }
 
     async function taiLai() {
@@ -383,9 +384,6 @@
     }
 
     function batDauSua(viTri) {
-      if (!coQuyenSua()) {
-        return;
-      }
       datLaiBieuMau();
       viTriDangSua = viTri;
       for (const [ten, giaTri] of Object.entries(nhanVien[viTri])) {
@@ -397,9 +395,6 @@
     }
 
     async function xoaNhanVien(viTri) {
-      if (!coQuyenSua()) {
-        return;
-      }
       if (!confirm("Xóa nhân viên " + nhanVien[viTri].hoTen + "?")) {
         return;
       }
@@ -413,9 +408,6 @@
 
     async function luuNhanVien(suKien) {
       suKien.preventDefault();
-      if (!coQuyenSua()) {
-        return;
-      }
 
       const nguoi = docBieuMau();
       const loi = timLoi(nguoi);
@@ -444,6 +436,9 @@
     document.getElementById("nutTaiLai").addEventListener("click", taiLai);
     document.getElementById("nutNgat").addEventListener("click", () => location.reload());
 
+    window.addEventListener("hashchange", hienDangNhap);
+
+    hienDangNhap();
     hienThi();
     thucHien(taiDuLieu).then(hienThi);
   </script>

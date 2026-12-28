@@ -7,7 +7,7 @@ Trang web: https://tuyn2006.github.io/quan-ly-luong-nhan-vien/
 ## Cách dùng
 
 - Ai mở trang cũng xem được bảng lương.
-- Muốn thêm, sửa, xóa: dán fine-grained token ở cuối trang rồi bấm Kết nối.
+- Admin mở trang với đuôi `#admin`, dán fine-grained token rồi bấm Đăng nhập để thêm, sửa, xóa.
 - Tạo token: Settings, Developer settings, Personal access tokens, Fine-grained tokens.
   Chọn Only select repositories, chọn repository này, cấp quyền Contents: Read and write.
 
