@@ -1,0 +1,16 @@
+[
+  {
+    "hoTen": "Nguyễn Văn An",
+    "chucVu": "Kế toán",
+    "luongCoBan": 8000000,
+    "phuCap": 2000000,
+    "khauTru": 500000
+  },
+  {
+    "hoTen": "Trần Thị Bình",
+    "chucVu": "Bảo vệ",
+    "luongCoBan": 6000000,
+    "phuCap": 500000,
+    "khauTru": 0
+  }
+]

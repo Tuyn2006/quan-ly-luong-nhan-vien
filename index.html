@@ -57,6 +57,7 @@
     button.xoa { background: #c93c3c; }
     button:disabled { opacity: 0.5; cursor: default; }
     .thanh-ket-noi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    #bieuMauKetNoi, .thanh-quan-ly { margin-top: 20px; }
 
     #thongBao { min-height: 20px; color: #b42318; }
 
@@ -73,27 +74,7 @@
   <main>
     <h1>Quản lý lương nhân viên</h1>
 
-    <form id="bieuMauKetNoi">
-      <label>Repository chứa dữ liệu
-        <input name="kho" value="Tuyn2006/quan-ly-luong-nhan-vien" autocomplete="username" required>
-      </label>
-      <label>GitHub token
-        <input name="token" type="password" autocomplete="current-password" required>
-      </label>
-      <div class="nhom-nut">
-        <button type="submit" id="nutKetNoi">Kết nối</button>
-      </div>
-    </form>
-
-    <p id="thongBao" role="alert"></p>
-
-    <fieldset id="khuQuanLy" hidden>
-    <p class="thanh-ket-noi">
-      Dữ liệu đang lưu tại <strong id="noiLuu"></strong>
-      <button type="button" id="nutTaiLai" class="phu">Tải lại</button>
-      <button type="button" id="nutNgat" class="phu">Ngắt kết nối</button>
-    </p>
-
+    <fieldset id="khuQuanLy">
     <form id="bieuMau">
       <label>Họ và tên
         <input name="hoTen" required>
@@ -116,7 +97,7 @@
       </div>
     </form>
 
-    <br>
+    <p id="thongBao" role="alert"></p>
 
     <div class="khung-bang">
       <table>
@@ -142,9 +123,25 @@
       </table>
     </div>
     </fieldset>
+
+    <form id="bieuMauKetNoi">
+      <label>Dành cho người quản lý: dán GitHub token để thêm, sửa, xóa
+        <input name="token" type="password" autocomplete="off" required>
+      </label>
+      <div class="nhom-nut">
+        <button type="submit" id="nutKetNoi">Kết nối</button>
+      </div>
+    </form>
+
+    <p id="thanhQuanLy" class="thanh-ket-noi thanh-quan-ly" hidden>
+      Bạn đang ở chế độ quản lý.
+      <button type="button" id="nutTaiLai" class="phu">Tải lại</button>
+      <button type="button" id="nutNgat" class="phu">Ngắt kết nối</button>
+    </p>
   </main>
 
   <script>
+    const KHO = "Tuyn2006/quan-ly-luong-nhan-vien";
     const DUONG_DAN = "data/nhan-vien.json";
 
     const bieuMauKetNoi = document.getElementById("bieuMauKetNoi");
@@ -157,21 +154,22 @@
     const danhSach = document.getElementById("danhSach");
     const tongLuong = document.getElementById("tongLuong");
 
-    let ketNoi = null;
+    let token = "";
     let maPhienBan = null;
     let nhanVien = [];
     let viTriDangSua = -1;
 
     async function goiGitHub(duongDan, tuyChon = {}) {
+      const headers = { Accept: "application/vnd.github+json" };
+      if (token) {
+        headers.Authorization = "Bearer " + token;
+      }
       try {
         // no-store để không nhận bản cũ trong bộ nhớ đệm của trình duyệt
-        return await fetch("https://api.github.com/repos/" + ketNoi.kho + duongDan, {
+        return await fetch("https://api.github.com/repos/" + KHO + duongDan, {
           ...tuyChon,
-          cache: "no-store",
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: "Bearer " + ketNoi.token
-          }
+          headers,
+          cache: "no-store"
         });
       } catch (loi) {
         throw new Error("Không kết nối được GitHub. Kiểm tra mạng và token.");
@@ -182,7 +180,7 @@
       const thongDiep = {
         401: "Token sai hoặc đã hết hạn.",
         403: "Token chưa có quyền Contents: Read and write, hoặc đã gọi quá nhiều lần.",
-        404: "Không tìm thấy repository. Kiểm tra tên và quyền của token.",
+        404: "Token không có quyền với repository " + KHO + ".",
         409: "Dữ liệu trên GitHub đã thay đổi. Bấm Tải lại rồi làm lại.",
         422: "Dữ liệu trên GitHub đã thay đổi. Bấm Tải lại rồi làm lại."
       };
@@ -200,35 +198,39 @@
       return new TextDecoder().decode(cacByte);
     }
 
-    async function taiDuLieu() {
-      const phanHoi = await goiGitHub("/contents/" + DUONG_DAN);
-
-      if (phanHoi.status === 404) {
-        // 404 có thể là chưa có file dữ liệu, hoặc không vào được repository
-        const phanHoiKho = await goiGitHub("");
-        if (!phanHoiKho.ok) {
-          throw loiGitHub(phanHoiKho.status);
-        }
-        nhanVien = [];
-        maPhienBan = null;
-        return;
-      }
-      if (!phanHoi.ok) {
-        throw loiGitHub(phanHoi.status);
-      }
-
-      const tep = await phanHoi.json();
+    function docDanhSach(chu) {
       let duLieu;
       try {
-        duLieu = JSON.parse(giaiMa(tep.content));
+        duLieu = JSON.parse(chu);
       } catch (loi) {
         duLieu = null;
       }
       if (!Array.isArray(duLieu)) {
         throw new Error("File " + DUONG_DAN + " bị sai định dạng. Hãy xem lại trên GitHub.");
       }
-      nhanVien = duLieu;
-      maPhienBan = tep.sha;
+      return duLieu;
+    }
+
+    async function taiDuLieu() {
+      const phanHoi = await goiGitHub("/contents/" + DUONG_DAN);
+
+      if (phanHoi.ok) {
+        const tep = await phanHoi.json();
+        nhanVien = docDanhSach(giaiMa(tep.content));
+        maPhienBan = tep.sha;
+      } else if (phanHoi.status === 404) {
+        nhanVien = [];
+        maPhienBan = null;
+      } else if (token) {
+        throw loiGitHub(phanHoi.status);
+      } else {
+        // GitHub giới hạn số lần gọi khi không có token nên đọc bản đăng cùng trang web
+        const banSao = await fetch(DUONG_DAN, { cache: "no-store" });
+        if (!banSao.ok) {
+          throw loiGitHub(phanHoi.status);
+        }
+        nhanVien = docDanhSach(await banSao.text());
+      }
     }
 
     async function luuDuLieu(danhSachMoi, ghiChu) {
@@ -267,15 +269,23 @@
 
     async function moKetNoi(suKien) {
       suKien.preventDefault();
-      const o = bieuMauKetNoi.elements;
-      ketNoi = { kho: o.kho.value.trim(), token: o.token.value.trim() };
+      token = bieuMauKetNoi.elements.token.value.trim();
 
       if (await thucHien(taiDuLieu)) {
+        bieuMauKetNoi.reset();
         bieuMauKetNoi.hidden = true;
-        khuQuanLy.hidden = false;
-        document.getElementById("noiLuu").textContent = ketNoi.kho + "/" + DUONG_DAN;
+        document.getElementById("thanhQuanLy").hidden = false;
         hienThi();
+      } else {
+        token = "";
       }
+    }
+
+    function coQuyenSua() {
+      if (!token) {
+        thongBao.textContent = "Bạn đang ở chế độ xem. Dán token ở cuối trang để thêm, sửa, xóa.";
+      }
+      return Boolean(token);
     }
 
     async function taiLai() {
@@ -373,6 +383,9 @@
     }
 
     function batDauSua(viTri) {
+      if (!coQuyenSua()) {
+        return;
+      }
       datLaiBieuMau();
       viTriDangSua = viTri;
       for (const [ten, giaTri] of Object.entries(nhanVien[viTri])) {
@@ -384,6 +397,9 @@
     }
 
     async function xoaNhanVien(viTri) {
+      if (!coQuyenSua()) {
+        return;
+      }
       if (!confirm("Xóa nhân viên " + nhanVien[viTri].hoTen + "?")) {
         return;
       }
@@ -397,6 +413,9 @@
 
     async function luuNhanVien(suKien) {
       suKien.preventDefault();
+      if (!coQuyenSua()) {
+        return;
+      }
 
       const nguoi = docBieuMau();
       const loi = timLoi(nguoi);
@@ -424,6 +443,9 @@
     bieuMauKetNoi.addEventListener("submit", moKetNoi);
     document.getElementById("nutTaiLai").addEventListener("click", taiLai);
     document.getElementById("nutNgat").addEventListener("click", () => location.reload());
+
+    hienThi();
+    thucHien(taiDuLieu).then(hienThi);
   </script>
 </body>
 </html>
